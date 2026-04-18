@@ -589,7 +589,7 @@ public:
     static constexpr unsigned int vfoConfig()     { return 0x000200; }
     static constexpr unsigned int settings()      { return 0x000580; }
     static constexpr unsigned int channels()      { return 0x003800; }
-    static constexpr unsigned int zones()         { return 0x096800; }
+    static constexpr unsigned int zones()         { return 0x0A3800; }  // b1=0x31 block 0x2200, within table_21dx
     static constexpr unsigned int rxGroupAlias()  { return 0x099800; }
     static constexpr unsigned int bandLimits()    { return 0x000000; }  // VFO/header region, 16 bytes
     static constexpr unsigned int dtmfConfig()    { return 0x002080; }  // radio 0x4400, in settings region
@@ -600,7 +600,8 @@ public:
     static constexpr unsigned int dtmfBOT()      { return 0x0020C0; }  // radio 0x4440
     static constexpr unsigned int dtmfEOT()      { return 0x0020D0; }  // radio 0x4450
     static constexpr unsigned int dtmfEncTable() { return 0x0020F1; }  // radio 0x4471, 128×16 bytes
-    static constexpr unsigned int table4000()     { return 0x0AD800; }
+    static constexpr unsigned int radioIDs()      { return 0x001C80; }  // radio 0x4000 in settings region (b1=0x0F)
+    static constexpr unsigned int table4000()     { return 0x0AD800; }  // b1=0x31 block 0x4000 (different address space)
     static constexpr unsigned int table428x()     { return 0x0ADC00; }
     static constexpr unsigned int totalSize()     { return 0x0AE800; }
   };

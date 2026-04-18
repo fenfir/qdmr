@@ -1722,7 +1722,7 @@ bool
 HD2Codeplug::decodeRadioIDs(Context &ctx, const ErrorStack &err) {
   Q_UNUSED(err);
 
-  unsigned int offset = Offset::table4000();
+  unsigned int offset = Offset::radioIDs();
 
   for (unsigned int i = 0; i < RadioIDElement::Limit::maxRadioIDs(); i++) {
     RadioIDElement rid(data(offset + i * RadioIDElement::size()));
@@ -1764,7 +1764,7 @@ bool
 HD2Codeplug::encodeRadioIDs(Context &ctx, const ErrorStack &err) {
   Q_UNUSED(err);
 
-  unsigned int offset = Offset::table4000();
+  unsigned int offset = Offset::radioIDs();
 
   // Clear the table_4000 block.
   memset(data(offset), 0x00, 1024);
