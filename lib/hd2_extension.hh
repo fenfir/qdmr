@@ -10,25 +10,67 @@ class HD2ChannelExtension : public ConfigExtension
 {
   Q_OBJECT
 
+  Q_CLASSINFO("description", "Channel settings specific to the Ailunce HD2.")
+  Q_CLASSINFO("longDescription",
+              "This extension implements all channel settings specific to the Ailunce HD2 DMR "
+              "radio that are not part of the generic QDMR channel model.")
+
   Q_PROPERTY(bool gpsEnabled READ gpsEnabled WRITE enableGPS)
+  Q_CLASSINFO("gpsEnabledDescription", "Enables GPS on this channel.")
+
   Q_PROPERTY(bool txGPS READ txGPS WRITE enableTxGPS)
+  Q_CLASSINFO("txGPSDescription", "Transmit GPS position on this channel.")
+
   Q_PROPERTY(bool rxGPSInfo READ rxGPSInfo WRITE enableRxGPSInfo)
+  Q_CLASSINFO("rxGPSInfoDescription", "Receive GPS info from other stations.")
+
   Q_PROPERTY(bool promiscuous READ promiscuous WRITE enablePromiscuous)
+  Q_CLASSINFO("promiscuousDescription", "Receive all traffic regardless of talkgroup.")
+
   Q_PROPERTY(bool rxAllColorCodes READ rxAllColorCodes WRITE enableRxAllColorCodes)
+  Q_CLASSINFO("rxAllColorCodesDescription", "Receive traffic on all color codes.")
+
   Q_PROPERTY(bool rxAllPrivateCalls READ rxAllPrivateCalls WRITE enableRxAllPrivateCalls)
+  Q_CLASSINFO("rxAllPrivateCallsDescription", "Receive all private calls regardless of destination.")
+
   Q_PROPERTY(unsigned int encryptionType READ encryptionType WRITE setEncryptionType)
+  Q_CLASSINFO("encryptionTypeDescription", "Encryption type: 0=Off, 1=Normal, 2=Enhanced, 3=ARC4, 4=AES128, 5=AES256.")
+
   Q_PROPERTY(unsigned int encryptionKeyIndex READ encryptionKeyIndex WRITE setEncryptionKeyIndex)
+  Q_CLASSINFO("encryptionKeyIndexDescription", "Encryption key index (0-15).")
+
   Q_PROPERTY(bool workAlone READ workAlone WRITE setWorkAlone)
+  Q_CLASSINFO("workAloneDescription", "Channel Work Alone mode.")
+
   Q_PROPERTY(bool talkaround READ talkaround WRITE setTalkaround)
+  Q_CLASSINFO("talkaroundDescription", "Default to talkaround (bypass repeater).")
+
   Q_PROPERTY(bool relay READ relay WRITE setRelay)
+  Q_CLASSINFO("relayDescription", "Enable relay/talkaround on this channel.")
+
   Q_PROPERTY(bool scanAdd READ scanAdd WRITE setScanAdd)
+  Q_CLASSINFO("scanAddDescription", "Include this channel in scan lists.")
+
   Q_PROPERTY(bool fixedKeyDecrypt READ fixedKeyDecrypt WRITE setFixedKeyDecrypt)
+  Q_CLASSINFO("fixedKeyDecryptDescription", "Enable fixed key decryption. Requires encryption to be enabled.")
+
   Q_PROPERTY(unsigned int pttId READ pttId WRITE setPttId)
+  Q_CLASSINFO("pttIdDescription", "PTT ID mode: 0=None, 1=BOT (beginning), 2=EOT (end), 3=Both. Analog only.")
+
   Q_PROPERTY(unsigned int killCodeIndex READ killCodeIndex WRITE setKillCodeIndex)
+  Q_CLASSINFO("killCodeIndexDescription", "Kill code priority contact index (1-based, 0=none).")
+
   Q_PROPERTY(unsigned int wakeUpCodeIndex READ wakeUpCodeIndex WRITE setWakeUpCodeIndex)
+  Q_CLASSINFO("wakeUpCodeIndexDescription", "Wake-up code priority contact index (1-based, 0=none).")
+
   Q_PROPERTY(unsigned int txAuthorityAnalog READ txAuthorityAnalog WRITE setTxAuthorityAnalog)
+  Q_CLASSINFO("txAuthorityAnalogDescription", "Analog TX authority: 0=Allow TX, 1=Channel Free, 3=Prohibit TX.")
+
   Q_PROPERTY(unsigned int gpsTimingReport READ gpsTimingReport WRITE setGpsTimingReport)
+  Q_CLASSINFO("gpsTimingReportDescription", "GPS position report interval in seconds (0=OFF, 30-1000).")
+
   Q_PROPERTY(unsigned int dtmfCodeIndex READ dtmfCodeIndex WRITE setDtmfCodeIndex)
+  Q_CLASSINFO("dtmfCodeIndexDescription", "DTMF encode table code index (0-based, 0-127).")
 
 public:
   Q_INVOKABLE explicit HD2ChannelExtension(QObject *parent=nullptr);
@@ -130,11 +172,25 @@ class HD2SettingsExtension : public ConfigExtension
 {
   Q_OBJECT
 
+  Q_CLASSINFO("description", "Radio-wide settings specific to the Ailunce HD2.")
+  Q_CLASSINFO("longDescription",
+              "This extension implements radio-wide settings specific to the Ailunce HD2 DMR "
+              "radio, including FM radio configuration and power-on password.")
+
   Q_PROPERTY(bool powerOnPasswordEnabled READ powerOnPasswordEnabled WRITE setPowerOnPasswordEnabled)
+  Q_CLASSINFO("powerOnPasswordEnabledDescription", "Enable power-on password protection.")
+
   Q_PROPERTY(bool radioFunctionsEnabled READ radioFunctionsEnabled WRITE setRadioFunctionsEnabled)
+  Q_CLASSINFO("radioFunctionsEnabledDescription", "Enable FM broadcast radio receiver.")
+
   Q_PROPERTY(bool fmWorkModeVFO READ fmWorkModeVFO WRITE setFmWorkModeVFO)
+  Q_CLASSINFO("fmWorkModeVFODescription", "FM radio work mode: true=VFO (manual tuning), false=Channel (preset).")
+
   Q_PROPERTY(unsigned int fmWorkChannel READ fmWorkChannel WRITE setFmWorkChannel)
+  Q_CLASSINFO("fmWorkChannelDescription", "FM radio preset channel (0-based index, 0=CH1).")
+
   Q_PROPERTY(bool radioDW READ radioDW WRITE setRadioDW)
+  Q_CLASSINFO("radioDWDescription", "Enable FM broadcast dual watch.")
 
 public:
   Q_INVOKABLE explicit HD2SettingsExtension(QObject *parent=nullptr);

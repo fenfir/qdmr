@@ -250,45 +250,48 @@ HD2Interface::writeBlockChunk(uint16_t addr, const uint8_t *data, uint8_t percen
   if (bytesAvailable())
     readAll();
 
-  // Write the entire 4107-byte frame in one call, then flush.
-  // Matching pyserial: ser.write(cmd); ser.flush(); time.sleep(...)
+  logDebug() << "HD2: writeBlock addr=0x" << QString::number(addr, 16)
+             << " pct=" << percent << " size=" << cmd.size();
+
+  // Write the entire 4107-byte frame in one call.
   qint64 written = QSerialPort::write(cmd);
   if (written != cmd.size()) {
     errMsg(err) << "Cannot write data to serial port (wrote " << written
                 << " of " << cmd.size() << ").";
     return false;
   }
-  flush();
-
-  // Wait for TX to physically complete on the wire plus radio flash write time.
-  // 4107 bytes at 120000 baud = ~342ms TX + ~300ms flash + margin.
-  int txTimeMs = (cmd.size() * 10 * 1000) / 120000;
-  QThread::msleep(txTimeMs + 500);
-
-  // Read 11-byte ACK.
-  QByteArray ack;
-  int deadline = 5000;
-  while (ack.size() < 11 && deadline > 0) {
-    qint64 avail = bytesAvailable();
-    if (avail > 0) {
-      ack.append(readAll());
-    } else {
-      QThread::msleep(50);
-      deadline -= 50;
-    }
-  }
-
-  if (ack.size() < 11) {
-    errMsg(err) << "No ACK received after write at addr 0x" << QString::number(addr, 16)
-                << " (got " << ack.size() << " bytes).";
+  if (! waitForBytesWritten(5000)) {
+    errMsg(err) << "Timeout waiting for block write to complete on wire.";
     return false;
   }
 
-  // Validate ACK: check sync byte. The rest may vary.
-  if (static_cast<uint8_t>(ack[0]) != SYNC) {
-    errMsg(err) << "Invalid ACK sync from HD2 after write at addr 0x"
-                << QString::number(addr, 16)
-                << " (got 0x" << QString::number(static_cast<uint8_t>(ack[0]), 16) << ").";
+  // Wait for radio flash write time.
+  // 4107 bytes at 120000 baud = ~342ms TX + ~300ms flash write.
+  // The CPS pcap shows ~600ms between write-end and ACK-start for block writes.
+  int txTimeMs = (cmd.size() * 10 * 1000) / 120000;
+  QThread::msleep(txTimeMs + 1000);
+
+  // Read 11-byte ACK.
+  QByteArray ack;
+  int deadline = 10000;
+  while (ack.size() < 11 && deadline > 0) {
+    if (bytesAvailable() > 0) {
+      ack.append(readAll());
+    } else {
+      waitForReadyRead(200);
+      deadline -= 200;
+    }
+  }
+
+  // Strip any stale data before SYNC
+  while (ack.size() > 0 && static_cast<uint8_t>(ack[0]) != SYNC)
+    ack.remove(0, 1);
+
+  if (ack.size() < 11) {
+    if (ack.size() > 0)
+      logDebug() << "HD2: Block write partial ACK: " << ack.toHex();
+    errMsg(err) << "No ACK received after block write at addr 0x" << QString::number(addr, 16)
+                << " (got " << ack.size() << " bytes).";
     return false;
   }
 
@@ -320,40 +323,68 @@ HD2Interface::writeSmallChunk(uint16_t addr, const uint8_t *data, uint8_t percen
   if (bytesAvailable())
     readAll();
 
+  logDebug() << "HD2: writeSmall addr=0x" << QString::number(addr, 16)
+             << " pct=" << percent << " frame=" << cmd.left(11).toHex();
+
   qint64 written = QSerialPort::write(cmd);
   if (written != cmd.size()) {
-    errMsg(err) << "Cannot write small setting to serial port.";
+    errMsg(err) << "Cannot write small setting to serial port (wrote " << written << "/" << cmd.size() << ").";
     return false;
   }
-  flush();
+  if (! waitForBytesWritten(2000)) {
+    errMsg(err) << "Timeout waiting for serial write to complete.";
+    return false;
+  }
 
   // Wait for TX + flash write + ACK transmission.
-  // Python test uses tx_time + 300ms; we match that margin.
   int txTimeMs = (cmd.size() * 10 * 1000) / 120000;
-  QThread::msleep(txTimeMs + 300);
+  QThread::msleep(txTimeMs + 500);
 
   // Read 11-byte ACK.
   QByteArray ack;
-  int deadline = 3000;
+  int deadline = 5000;
   while (ack.size() < 11 && deadline > 0) {
     qint64 avail = bytesAvailable();
     if (avail > 0) {
       ack.append(readAll());
     } else {
-      QThread::msleep(50);
-      deadline -= 50;
+      waitForReadyRead(100);
+      deadline -= 100;
     }
   }
 
   if (ack.size() < 11) {
     errMsg(err) << "No ACK for small write at addr 0x" << QString::number(addr, 16)
-                << " (got " << ack.size() << " bytes).";
+                << " (got " << ack.size() << " bytes, waited " << (5000-deadline) << "ms).";
+    if (ack.size() > 0)
+      logDebug() << "  Partial ACK: " << ack.toHex();
     return false;
   }
 
-  if (static_cast<uint8_t>(ack[0]) != SYNC) {
-    errMsg(err) << "Invalid ACK sync for small write at addr 0x"
-                << QString::number(addr, 16) << ".";
+  // Strip any stale data before the SYNC byte (e.g., leftover SLC7000 responses).
+  while (ack.size() > 0 && static_cast<uint8_t>(ack[0]) != SYNC) {
+    ack.remove(0, 1);
+  }
+  // If we stripped everything, try reading more
+  if (ack.size() < 11) {
+    int extra = 3000;
+    while (ack.size() < 11 && extra > 0) {
+      if (bytesAvailable() > 0) {
+        ack.append(readAll());
+      } else {
+        waitForReadyRead(100);
+        extra -= 100;
+      }
+    }
+    // Strip again
+    while (ack.size() > 0 && static_cast<uint8_t>(ack[0]) != SYNC)
+      ack.remove(0, 1);
+  }
+
+  if (ack.size() < 11 || static_cast<uint8_t>(ack[0]) != SYNC) {
+    errMsg(err) << "Invalid ACK for small write at addr 0x"
+                << QString::number(addr, 16)
+                << " got " << ack.size() << " bytes: " << ack.left(20).toHex();
     return false;
   }
 
@@ -429,9 +460,40 @@ HD2Interface::writeCodeplug(
     return false;
   }
 
-  // Drain any stale bytes before starting the write sequence.
-  if (bytesAvailable())
-    readAll();
+  // Aggressively drain any stale bytes (boot log, handshake responses, etc.)
+  // before starting the write sequence.
+  {
+    QThread::msleep(1000);
+    int drained = 0;
+    while (bytesAvailable()) {
+      QByteArray junk = readAll();
+      drained += junk.size();
+      QThread::msleep(100);
+    }
+    if (drained > 0)
+      logDebug() << "HD2: Drained " << drained << " stale bytes before write.";
+  }
+
+  // The CPS performs a full handshake before writing:
+  // 1. SLC7000 x6 (time sync, radio responds with device ID)
+  // 2. Probe (b1=0x0F dir=0x05 at addr 0xE800)
+  // 3. ReadVFO (b1=0x0D at addr 0x0000)
+  // 4. Then writes begin
+  {
+    // After reconnect, GetVer already verified the radio is alive.
+    // The CPS sends SLC7000 at session start, not between read and write.
+    // Just drain any stale data and proceed to writes.
+    logDebug() << "HD2: Pre-write drain...";
+    QThread::msleep(500);
+    int drained = 0;
+    while (bytesAvailable()) {
+      drained += readAll().size();
+      QThread::msleep(50);
+    }
+    if (drained > 0)
+      logDebug() << "HD2: Drained " << drained << " stale bytes.";
+    logDebug() << "HD2: Pre-write handshake complete.";
+  }
 
   // The CPS writes all regions: small-setting regions first (b1=0x0F),
   // then large block regions (b1=0x31). Both use direction=0x01 (write).

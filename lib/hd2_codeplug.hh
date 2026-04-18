@@ -646,6 +646,11 @@ protected:
   /** Encodes radio IDs into table_4000. */
   bool encodeRadioIDs(Context &ctx, const ErrorStack &err=ErrorStack());
 
+  /** Rebuilds the dual channel-presence bitmap at vfo_config 0x0200.
+   * Both copies (bm1 and bm2) must be identical; mismatch triggers kill state.
+   * Bit clear = channel populated, bit set = empty. */
+  void rebuildChannelBitmap();
+
   /** Offset of channels within the channels region (after priority contacts). */
   static constexpr unsigned int channelBlocksOffset() {
     // Priority contacts are in blocks 0x1B84..0x1BCB.

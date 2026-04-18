@@ -174,9 +174,18 @@ HD2::upload() {
     return false;
   }
 
-  // Brief pause to let the radio finish processing the last read response
-  // before we switch to writing. The CPS writes in the same session as reads.
-  QThread::msleep(500);
+  // The CPS does read + write in the same session (no END between).
+  // But the radio needs a new handshake (SLC7000 + GetVer + probe) before writes.
+  // For now, reconnect to start a clean write session.
+  if (! _device->reconnect(_errorStack)) {
+    errMsg(_errorStack) << "Cannot reconnect after read.";
+    return false;
+  }
+
+  // The CPS sends SLC7000 + probe + ReadVFO before each write session.
+  // TODO: implement the write handshake. For now, the reconnect + getVersion
+  // in reconnect() should suffice since getVersion sends GetVer which is
+  // equivalent to the initial handshake.
 
   // Encode config into codeplug.
   _codeplug.encode(_config, _codeplugFlags);

@@ -1515,6 +1515,10 @@ HD2Codeplug::encodeElements(Context &ctx, const ErrorStack &err) {
     }
   }
 
+  // Rebuild the dual channel-presence bitmap.
+  // CRITICAL: both copies must be identical; mismatch triggers kill state.
+  rebuildChannelBitmap();
+
   return true;
 }
 
@@ -1639,24 +1643,73 @@ HD2Codeplug::linkChannels(Context &ctx, const ErrorStack &err) {
   return true;
 }
 
+void
+HD2Codeplug::rebuildChannelBitmap() {
+  // The dual bitmap at vfo_config image offset 0x0200:
+  //   bm1 = 0x0200..0x0376 (375 bytes)
+  //   bm2 = 0x0377..0x04ED (375 bytes, must equal bm1)
+  // Bit clear = channel slot populated, bit set = empty.
+  // 375 * 8 = 3000 max channels.
+
+  static constexpr unsigned int BM1_OFFSET = Offset::vfoConfig() + 0x0000;  // file 0x0200
+  static constexpr unsigned int BM2_OFFSET = Offset::vfoConfig() + 0x0177;  // file 0x0377
+  static constexpr unsigned int BM_SIZE = 375;
+
+  // Start with all bits set (all empty).
+  memset(data(BM1_OFFSET), 0xFF, BM_SIZE);
+
+  // Scan channel blocks and clear bits for populated slots.
+  unsigned int chOffset = Offset::channels() + channelBlocksOffset();
+  for (unsigned int block = 0; block < channelBlockCount(); block++) {
+    uint8_t *blockPtr = data(chOffset + block * 1024);
+    for (unsigned int slot = 0; slot < 5; slot++) {
+      unsigned int chIdx = block * 5 + slot;
+      if (chIdx >= 3000)
+        break;
+
+      ChannelElement ch(blockPtr + 0x80 + slot * ChannelElement::size());
+      if (ch.isValid()) {
+        // Clear the bit (mark as populated).
+        unsigned int byteIdx = chIdx / 8;
+        unsigned int bitIdx = chIdx % 8;
+        if (byteIdx < BM_SIZE)
+          data(BM1_OFFSET)[byteIdx] &= ~(1 << bitIdx);
+      }
+    }
+  }
+
+  // Copy bm1 to bm2 (must be identical to avoid kill state).
+  memcpy(data(BM2_OFFSET), data(BM1_OFFSET), BM_SIZE);
+
+  logDebug() << "HD2: Rebuilt channel bitmap. bm1[0..4]="
+             << QByteArray(reinterpret_cast<const char*>(data(BM1_OFFSET)), 5).toHex();
+}
+
 bool
 HD2Codeplug::encodeChannels(Context &ctx, const ErrorStack &err) {
   unsigned int offset = Offset::channels() + channelBlocksOffset();
+  unsigned int numChannels = ctx.config()->channelList()->count();
 
   unsigned int channelIdx = 0;
   for (unsigned int block = 0; block < channelBlockCount(); block++) {
     uint8_t *blockPtr = data(offset + block * 1024);
     for (unsigned int slot = 0; slot < 5; slot++) {
-      if (channelIdx >= (unsigned int)ctx.config()->channelList()->count())
-        return true;
-
       ChannelElement ch(blockPtr + 0x80 + slot * ChannelElement::size());
-      Channel *obj = ctx.config()->channelList()->channel(channelIdx);
-      ch.encode(obj, ctx, err);
+      if (channelIdx < numChannels) {
+        // Encode this channel.
+        Channel *obj = ctx.config()->channelList()->channel(channelIdx);
+        ch.encode(obj, ctx, err);
+      } else {
+        // Clear unused slot to avoid anti-tamper kill state.
+        // The bitmap will say "empty" so the slot data must also be empty.
+        ch.clear();
+      }
       channelIdx++;
     }
   }
 
+  logDebug() << "HD2: Encoded " << numChannels << " channels, cleared "
+             << (channelIdx - numChannels) << " unused slots.";
   return true;
 }
 
