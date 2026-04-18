@@ -22,7 +22,8 @@ Channel::Channel(QObject *parent)
     _defaultPower(true), _power(Power::Low), _txTimeOut(Interval::null()),
     _rxOnly(false), _vox(), _scanlist(),
     _openGD77ChannelExtension(nullptr),
-    _tytChannelExtension(nullptr)
+    _tytChannelExtension(nullptr),
+    _hd2ChannelExtension(nullptr)
 {
   Context::setTag(staticMetaObject.className(), "timeout",
                   "!default", QVariant::fromValue(Interval::null()));
@@ -35,7 +36,7 @@ Channel::Channel(QObject *parent)
 
 Channel::Channel(const Channel &other, QObject *parent)
   : ConfigObject("ch", parent), _scanlist(), _openGD77ChannelExtension(nullptr),
-    _tytChannelExtension(nullptr)
+    _tytChannelExtension(nullptr), _hd2ChannelExtension(nullptr)
 {
   Channel::copy(other);
 
@@ -289,6 +290,23 @@ Channel::setTyTChannelExtension(TyTChannelExtension *ext) {
   if (_tytChannelExtension) {
     _tytChannelExtension->setParent(this);
     connect(_tytChannelExtension, SIGNAL(modified(ConfigItem*)), this, SLOT(onReferenceModified()));
+  }
+}
+
+HD2ChannelExtension *
+Channel::hd2ChannelExtension() const {
+  return _hd2ChannelExtension;
+}
+void
+Channel::setHD2ChannelExtension(HD2ChannelExtension *ext) {
+  if (_hd2ChannelExtension == ext)
+    return;
+  if (_hd2ChannelExtension)
+    _hd2ChannelExtension->deleteLater();
+  _hd2ChannelExtension = ext;
+  if (_hd2ChannelExtension) {
+    _hd2ChannelExtension->setParent(this);
+    connect(_hd2ChannelExtension, SIGNAL(modified(ConfigItem*)), this, SLOT(onReferenceModified()));
   }
 }
 

@@ -6,6 +6,7 @@
 #include "dr1801uv_interface.hh"
 #include "gd73_interface.hh"
 #include "dm32uv_interface.hh"
+#include "hd2_interface.hh"
 #include "openrtx_interface.hh"
 
 #include "rd5r.hh"
@@ -16,6 +17,7 @@
 #include "md2017.hh"
 #include "dm1701.hh"
 #include "dm32uv.hh"
+#include "hd2.hh"
 #include "dr1801uv.hh"
 #include "opengd77.hh"
 #include "openuv380.hh"
@@ -237,6 +239,24 @@ Radio::detect(const USBDeviceDescriptor &descr, const RadioInfo &force, const Er
       return nullptr;
     }
     dm32if->deleteLater();
+    return nullptr;
+  } else if ((HD2Interface::interfaceInfo() == descr) && force.isValid() && (RadioInfo::HD2==force.id())) {
+    HD2Interface *hd2if = new HD2Interface(descr, err);
+    if (hd2if->isOpen()) {
+      RadioInfo id = hd2if->identifier(err);
+      if (! id.isValid()) {
+        errMsg(err) << "Cannot identify device.";
+      } else if (RadioInfo::HD2 == id.id()) {
+        return new HD2(hd2if);
+      } else {
+        errMsg(err) << "Unhandled device " << id.manufacturer() << " " << id.name()
+        << ". Device known but not implemented yet.";
+      }
+      hd2if->close();
+      hd2if->deleteLater();
+      return nullptr;
+    }
+    hd2if->deleteLater();
     return nullptr;
   }
   return nullptr;

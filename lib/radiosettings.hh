@@ -10,6 +10,7 @@
 #include "radioddity_extensions.hh"
 #include "anytone_settingsextension.hh"
 #include "tyt_extensions.hh"
+#include "hd2_extension.hh"
 
 
 /** Represents the common radio-global settings.
@@ -49,6 +50,8 @@ class RadioSettings : public ConfigItem
   Q_PROPERTY(AnytoneSettingsExtension *anytone READ anytoneExtension WRITE setAnytoneExtension)
   /** Settings for OpenGD77 devices. */
   Q_PROPERTY(OpenGD77SettingsExtension *openGD77 READ openGD77Extension WRITE setOpenGD77Extension)
+  /** The HD2 settings extension. */
+  Q_PROPERTY(HD2SettingsExtension *hd2 READ hd2Extension WRITE setHD2Extension)
 
 public:
   /** Default constructor. */
@@ -142,6 +145,11 @@ public:
   /** Sets the OpenGD77 device specific radio settings. */
   void setOpenGD77Extension(OpenGD77SettingsExtension *ext);
 
+  /** Returns the HD2 device specific radio settings. */
+  HD2SettingsExtension *hd2Extension() const;
+  /** Sets the HD2 device specific radio settings. */
+  void setHD2Extension(HD2SettingsExtension *ext);
+
   bool parse(const YAML::Node &node, Context &ctx, const ErrorStack &err=ErrorStack());
 
 protected:
@@ -184,6 +192,8 @@ protected:
   AnytoneSettingsExtension *_anytoneExtension;
   /** Device specific settings for OpenGD77 devices. */
   OpenGD77SettingsExtension *_openGD77;
+  /** Device specific settings for Ailunce HD2. */
+  HD2SettingsExtension *_hd2;
 };
 
 #endif // RADIOCONFIG_HH

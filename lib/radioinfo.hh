@@ -42,7 +42,9 @@ public:
     // Baofeng/BTECH
     DM1701, RT84 = DM1701,
     DR1801UV,
-    DM32UV
+    DM32UV,
+    // Ailunce devices
+    HD2
   };
 
 public:

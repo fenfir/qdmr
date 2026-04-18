@@ -16,6 +16,7 @@
 #include "opengd77_extension.hh"
 #include "anytone_extension.hh"
 #include "commercial_extension.hh"
+#include "hd2_extension.hh"
 
 class Config;
 class RXGroupList;
@@ -56,6 +57,8 @@ class Channel: public ConfigObject
   Q_PROPERTY(OpenGD77ChannelExtension* openGD77 READ openGD77ChannelExtension WRITE setOpenGD77ChannelExtension)
   /** The TyT channel extension. */
   Q_PROPERTY(TyTChannelExtension* tyt READ tytChannelExtension WRITE setTyTChannelExtension)
+  /** The HD2 channel extension. */
+  Q_PROPERTY(HD2ChannelExtension* hd2 READ hd2ChannelExtension WRITE setHD2ChannelExtension)
 
   /** Specifies the prefix for every ID assigned to every channel during serialization. */
   Q_CLASSINFO("IdPrefix", "ch")
@@ -163,6 +166,12 @@ public:
   /** Sets the TyT channel extension. */
   void setTyTChannelExtension(TyTChannelExtension *ext);
 
+  /** Returns the channel extension for Ailunce HD2.
+   * If this extension is not set, returns @c nullptr. */
+  HD2ChannelExtension *hd2ChannelExtension() const;
+  /** Sets the HD2 channel extension. */
+  void setHD2ChannelExtension(HD2ChannelExtension *ext);
+
 public:
   bool parse(const YAML::Node &node, Context &ctx, const ErrorStack &err=ErrorStack());
   bool link(const YAML::Node &node, const Context &ctx, const ErrorStack &err=ErrorStack());
@@ -196,6 +205,8 @@ protected:
   OpenGD77ChannelExtension *_openGD77ChannelExtension;
   /** Owns the TyT channel extension object. */
   TyTChannelExtension *_tytChannelExtension;
+  /** Owns the HD2 channel extension object. */
+  HD2ChannelExtension *_hd2ChannelExtension;
 };
 
 

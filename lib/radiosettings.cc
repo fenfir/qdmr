@@ -9,7 +9,7 @@ RadioSettings::RadioSettings(QObject *parent)
     _transmitTimeOut(Interval::infinity()), _defaultId(new DMRRadioIDReference(this)),
     _boot(new BootSettings(this)), _gnss(new GNSSSettings(this)),
     _dmr(new DMRSettings(this)), _tytExtension(nullptr), _radioddityExtension(nullptr),
-    _anytoneExtension(nullptr), _openGD77(nullptr)
+    _anytoneExtension(nullptr), _openGD77(nullptr), _hd2(nullptr)
 {
   connect(_gnss, &GNSSSettings::modified, this, &RadioSettings::modified);
   connect(_dmr, &DMRSettings::modified, this, &RadioSettings::modified);
@@ -271,6 +271,26 @@ RadioSettings::setOpenGD77Extension(OpenGD77SettingsExtension *ext) {
   if (_openGD77) {
     _openGD77->setParent(this);
     connect(_openGD77, SIGNAL(modified(ConfigItem*)), this, SLOT(onExtensionModified()));
+  }
+  emit modified(this);
+}
+
+
+HD2SettingsExtension *
+RadioSettings::hd2Extension() const {
+  return _hd2;
+}
+
+void
+RadioSettings::setHD2Extension(HD2SettingsExtension *ext) {
+  if (_hd2) {
+    disconnect(_hd2, SIGNAL(modified(ConfigItem*)), this, SLOT(onExtensionModified()));
+    _hd2->deleteLater();
+  }
+  _hd2 = ext;
+  if (_hd2) {
+    _hd2->setParent(this);
+    connect(_hd2, SIGNAL(modified(ConfigItem*)), this, SLOT(onExtensionModified()));
   }
   emit modified(this);
 }
