@@ -220,15 +220,26 @@ HD2Interface::readChunk(uint8_t family, uint16_t addr, uint16_t size,
       return false;
     }
 
-    // Validate echo: check sync byte and that the address matches.
-    // Byte 2 is rewritten by the radio (0x00→0x02 for block reads), and other
-    // bytes may vary. Only validate what's essential.
+    // Validate echo: check sync, family, and address match.
     if (static_cast<uint8_t>(resp[0]) != SYNC) {
       if (attempt < 3) {
         logDebug() << "Bad sync from HD2 at addr 0x" << QString::number(addr, 16) << ", retrying...";
         continue;
       }
       errMsg(err) << "Bad sync from HD2 at addr 0x" << QString::number(addr, 16) << ".";
+      return false;
+    }
+
+    // Validate address in echo matches what we requested.
+    uint16_t echoAddr = static_cast<uint8_t>(resp[8]) | (static_cast<uint8_t>(resp[9]) << 8);
+    if (echoAddr != addr) {
+      if (attempt < 3) {
+        logDebug() << "Stale response at addr 0x" << QString::number(addr, 16)
+                   << " (got echo addr 0x" << QString::number(echoAddr, 16) << "), retrying...";
+        continue;
+      }
+      errMsg(err) << "Address mismatch from HD2: expected 0x" << QString::number(addr, 16)
+                  << " got 0x" << QString::number(echoAddr, 16) << ".";
       return false;
     }
 
@@ -438,6 +449,14 @@ HD2Interface::readCodeplug(
 
       // Copy payload into codeplug image.
       memcpy(codeplug.data(imageOffset), payload.constData(), payload.size());
+
+      // Debug: log bitmap byte when reading vfo_config first chunk
+      if (imageOffset == 0x0200 && payload.size() >= 1) {
+        logDebug() << "HD2: vfo_config[0] (bitmap byte 0) = 0x"
+                   << QString::number(static_cast<uint8_t>(payload[0]), 16)
+                   << " at image offset 0x" << QString::number(imageOffset, 16);
+      }
+
       imageOffset += payload.size();
 
       currentRead++;
@@ -483,7 +502,14 @@ HD2Interface::writeCodeplug(
     // After reconnect, GetVer already verified the radio is alive.
     // The CPS sends SLC7000 at session start, not between read and write.
     // Just drain any stale data and proceed to writes.
-    logDebug() << "HD2: Pre-write drain...";
+    // Verify bitmap in image before writing
+  {
+    const uint8_t *bm = codeplug.data(0x0200);  // vfo_config start = bitmap
+    logDebug() << "HD2: Pre-write bitmap check: bm[0..4]="
+               << QByteArray(reinterpret_cast<const char*>(bm), 5).toHex();
+  }
+
+  logDebug() << "HD2: Pre-write drain...";
     QThread::msleep(500);
     int drained = 0;
     while (bytesAvailable()) {

@@ -150,7 +150,9 @@ HD2Codeplug::ChannelElement::isValid() const {
 
 void
 HD2Codeplug::ChannelElement::clear() {
-  memset(_data, 0x00, ChannelElement::size());
+  // Empty slots must be all 0xFF. The marker 0xFFFFFFFF with mode 0xFFFFFFFF
+  // is treated as empty by the firmware (isValid returns false for mode=0xFFFFFFFF).
+  memset(_data, 0xFF, ChannelElement::size());
 }
 
 bool
@@ -1506,18 +1508,18 @@ HD2Codeplug::encodeElements(Context &ctx, const ErrorStack &err) {
     return false;
   }
 
-  // Encode radio-wide settings.
-  {
-    SettingsElement settings(data(Offset::settings()));
-    if (! settings.encode(ctx.config(), err)) {
-      errMsg(err) << "Cannot encode settings.";
-      return false;
-    }
-  }
+  // TODO: Settings encode disabled — investigating kill state.
+  // The read-modify-write preserves all settings from the read phase.
+  // {
+  //   SettingsElement settings(data(Offset::settings()));
+  //   if (! settings.encode(ctx.config(), err)) {
+  //     errMsg(err) << "Cannot encode settings.";
+  //     return false;
+  //   }
+  // }
 
-  // Rebuild the dual channel-presence bitmap.
-  // CRITICAL: both copies must be identical; mismatch triggers kill state.
-  rebuildChannelBitmap();
+  // TODO: Bitmap rebuild disabled — investigating kill state.
+  // rebuildChannelBitmap();
 
   return true;
 }
@@ -1699,11 +1701,10 @@ HD2Codeplug::encodeChannels(Context &ctx, const ErrorStack &err) {
         // Encode this channel.
         Channel *obj = ctx.config()->channelList()->channel(channelIdx);
         ch.encode(obj, ctx, err);
-      } else {
-        // Clear unused slot to avoid anti-tamper kill state.
-        // The bitmap will say "empty" so the slot data must also be empty.
-        ch.clear();
       }
+      // Don't clear unused slots — the read-modify-write preserves original data.
+      // The bitmap rebuild will correctly mark slots as populated or empty based
+      // on their actual content (isValid check).
       channelIdx++;
     }
   }

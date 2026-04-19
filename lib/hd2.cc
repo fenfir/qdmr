@@ -197,12 +197,11 @@ HD2::upload() {
     return false;
   }
 
-  // Send WriteCommit with IARU band limits (16 bytes at image offset 0).
-  // The band limits are stored at the start of the codeplug image (header region).
-  if (! _device->writeBandLimits(_codeplug.data(HD2Codeplug::Offset::bandLimits()), _errorStack)) {
-    logWarn() << "HD2: Failed to write band limits (non-fatal).";
-    // Non-fatal: the radio will keep its existing band limits.
-  }
+  // TODO: Send WriteCommit with IARU band limits.
+  // The band limits are NOT in the regular codeplug image — they come from the
+  // ReadVFO probe response and are sent via the b1=0x0E WriteCommit frame.
+  // For now, skip this — the radio keeps its existing band limits from the
+  // read phase (read-modify-write preserves them).
 
   return true;
 }
